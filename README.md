@@ -60,6 +60,14 @@
 - **严禁覆盖原厂 Slot A（`0x12040000`）**、`ftab`、`bootloader`、`settings` 与 `ble_store`。
 - 第三方固件仅写入 **Slot B（`0x12800000`）** 并通过 `otadata`（`0x12FF0000` / `0x12FF1000`）安全切换；首次启动时 **至少等待 14 秒勿打开串口**（避免 DTR 脉冲提前复位），让 Bootloader 完成 `markValid` 确认；若启动异常，A/B 引导会自动回滚至 Slot A 原厂系统。
 
+### 四、特别致谢
+
+本项目基于优秀的开源生态进行二次开发，衷心感谢以下开源团队与作者的贡献：
+
+- **衷心感谢 [BoBo OS](https://github.com/xzgzszrh/BoBo-Sifli) 开发者（`xzgzszrh` 及各位开源贡献者）**：感谢开源 `BoBo-Sifli` 与 `BoBo-Firmware`，提供了极高质量的 A/B 引导、波形调度、低功耗框架与完整阅读生态。
+- **衷心感谢思澈科技（[OpenSiFli](https://github.com/OpenSiFli)）**：感谢开源 [SiFli-SDK](https://github.com/OpenSiFli/SiFli-SDK) 与 [SiFli-EPD-Platform](https://github.com/OpenSiFli/SiFli-EPD-Platform)，赋能社区对 SF32LB57 墨水屏硬件的深度开发。
+- **感谢 [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader)、RT-Thread 与 [FreeInk SDK](https://github.com/Free-Ink/freeink-sdk) 社区的长期贡献。**
+
 ---
 
 ## English
@@ -85,7 +93,14 @@ See [AuroNyxLabs/ELINK-X7Pro-Firmware](https://github.com/AuroNyxLabs/ELINK-X7Pr
 - **NEVER touch Factory Slot A (`0x12040000`)**, `ftab`, `bootloader`, `settings`, or `ble_store`.
 - Flash custom builds only to **Slot B (`0x12800000`)** via A/B `otadata`, and leave serial untouched for ~14 s on first boot so `markValid` completes cleanly.
 
-### License & Distribution
+### Acknowledgements & License
 
+This repository is a derivative open-source build based on upstream community work. Sincere thanks to:
+
+- **[BoBo OS](https://github.com/xzgzszrh/BoBo-Sifli) (`xzgzszrh` and contributors)** for open-sourcing `BoBo-Sifli` and `BoBo-Firmware` (MPL-2.0).
+- **SiFli / [OpenSiFli](https://github.com/OpenSiFli)** for open-sourcing `SiFli-SDK` and `SiFli-EPD-Platform`.
+- **[CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader)** (MIT), **RT-Thread**, and **[FreeInk SDK](https://github.com/Free-Ink/freeink-sdk)** contributors.
+
+**License & Distribution:**
 - BoBo-Sifli & ELINK source code: **MPL-2.0** ([LICENSE](LICENSE)).
 - Per upstream [NOTICE.md](NOTICE.md), proprietary vendor Wi-Fi blobs, panel waveforms, and closed binaries are **not redistributed** here; build from source using the official `SiFli-EPD-Platform` checkout.

@@ -1267,8 +1267,10 @@ void HalDisplay::cleanupGrayscaleBuffers(const uint8_t* bwBuffer) {
 
 void HalDisplay::displayGrayBuffer(bool) {
   if (asleep_ || g_lent) return;
-  if (g_grayBypass) {
+  if (g_grayBypass || g_inverted) {
     g_grayBypass = false;
+    g_basePending = false;
+    g_lsbValid = g_msbValid = false;
     return;
   }
   if (!g_lsbValid && !g_msbValid && !g_basePending) return;
