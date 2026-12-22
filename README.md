@@ -7,6 +7,12 @@
 > 基于 [BoBo-Sifli](https://github.com/xzgzszrh/BoBo-Sifli) (`v2.5.7`, MPL-2.0) 与 [SiFli-EPD-Platform](https://github.com/OpenSiFli/SiFli-EPD-Platform)。
 > 配套共享主固件仓：[AuroNyxLabs/ELINK-X7Pro-Firmware](https://github.com/AuroNyxLabs/ELINK-X7Pro-Firmware)（由 [`app/fwsrc.lock`](app/fwsrc.lock) 精确锁定提交号）。
 
+### 真机实拍 · Real Hardware Showcase
+
+| 日间非对称方块首页 (Day Metro Home) | 夜间反色首页 (Night Mode) | 显示与方块布局设置 (Settings) | 先天八卦待机锁屏 (Bagua Sleep) |
+| :---: | :---: | :---: | :---: |
+| <img src="https://raw.githubusercontent.com/AuroNyxLabs/ELINK-X7Pro-Firmware/main/docs/images/x7pro-home-day.jpg" width="210" alt="ELINK X7 Pro Day Metro Home" /> | <img src="https://raw.githubusercontent.com/AuroNyxLabs/ELINK-X7Pro-Firmware/main/docs/images/x7pro-home-night.jpg" width="210" alt="ELINK X7 Pro Night Metro Home" /> | <img src="https://raw.githubusercontent.com/AuroNyxLabs/ELINK-X7Pro-Firmware/main/docs/images/x7pro-settings-display.jpg" width="210" alt="ELINK X7 Pro Display & Tile Layout Settings" /> | <img src="https://raw.githubusercontent.com/AuroNyxLabs/ELINK-X7Pro-Firmware/main/docs/images/x7pro-bagua-sleep.jpg" width="240" alt="ELINK X7 Pro Pure Bagua Sleep Screen" /> |
+
 ---
 
 ## 简体中文
