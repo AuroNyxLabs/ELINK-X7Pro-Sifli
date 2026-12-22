@@ -8,6 +8,10 @@ import struct
 import subprocess
 import sys
 
+# The vendor toolchain's executables carry the .exe suffix only on Windows (same rule as
+# tools/public_build.py and app-sdk/build.py). The binaries themselves are unchanged.
+EXE = '.exe' if os.name == 'nt' else ''
+
 
 def verify(out, manifest):
     for line in manifest.read_text(encoding='ascii').splitlines():
@@ -57,11 +61,11 @@ def prepare(board, shared, out, tc):
         dest = apps / name
         dest.mkdir()
         dbg = out / (name + '.debug.elf')
-        subprocess.run([tc / 'arm-none-eabi-gcc.exe', '-mcpu=cortex-m33', '-mthumb', '-mfpu=fpv5-sp-d16',
+        subprocess.run([tc / ('arm-none-eabi-gcc' + EXE), '-mcpu=cortex-m33', '-mthumb', '-mfpu=fpv5-sp-d16',
                         '-mfloat-abi=hard', '-mlong-calls', '-Os', '-fPIC', '-fvisibility=hidden', '-nostartfiles',
                         '-nostdlib', '-shared', '-e', 'app_main', '-Wl,--gc-sections', '-Wl,-z,max-page-size=0x4',
                         src / 'loader-tests' / (name + '.c'), '-o', dbg], check=True)
-        subprocess.run([tc / 'arm-none-eabi-strip.exe', '--strip-unneeded', '--remove-section=.comment',
+        subprocess.run([tc / ('arm-none-eabi-strip' + EXE), '--strip-unneeded', '--remove-section=.comment',
                         '--remove-section=.dynamic', '--remove-section=.hash', '--remove-section=.ARM.attributes',
                         '-o', dest / 'app.elf', dbg], check=True)
         info = dict(id=name, name=name, name_en=name, version='0.0.1', api=1, elf='app.elf')

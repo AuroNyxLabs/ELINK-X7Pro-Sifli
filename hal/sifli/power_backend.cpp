@@ -70,7 +70,11 @@ constexpr const char* kTag = "power";
 constexpr uint32_t kMarkerMagic = 0xB0B0A000u;  // | ResetReason in the low byte
 constexpr int kUsbPin = 6, kChgPin = 7;          // bsp_epd_charge.c
 constexpr int kBatChannel = 11;                  // battery_epd.c
+#if defined(ELINK_TRIMMED_BOBO) && ELINK_TRIMMED_BOBO
+constexpr uint32_t kBatPeriodMs = 60000;         // ELINK: 60s battery ADC cadence (USB IRQ & unlock still sample immediately)
+#else
 constexpr uint32_t kBatPeriodMs = 10000;         // battery_epd.c BATTERY_VOLTAGE_PERIOD_MS
+#endif
 
 // ---- constraints ------------------------------------------------------------------------------------------------
 volatile uint16_t g_count[4];
@@ -202,6 +206,10 @@ volatile rt_tick_t g_quietUntil = 0;  // bobo_pwr quiet <s>: the console hold is
 
 bool consoleActive() {
   noteConsoleRx();
+#if defined(ELINK_TRIMMED_BOBO) && ELINK_TRIMMED_BOBO
+  // On battery without USB attached, never hold the CPU out of LIGHT/DEEP sleep or spin bobo_spin.
+  if (!g_bat.usb) return false;
+#endif
   if (g_quietUntil && static_cast<int32_t>(g_quietUntil - rt_tick_get()) > 0) return false;
   const uint32_t hold = g_holdMs;
   return hold && g_consoleRx && (rt_tick_get() - g_consoleRx) < rt_tick_from_millisecond(hold);
@@ -585,8 +593,15 @@ bool start() {
     if (sp && rt_thread_startup(sp) == RT_EOK) g_spinReady = true;
   }
   ensureConsoleHook();
+#if defined(ELINK_TRIMMED_BOBO) && ELINK_TRIMMED_BOBO
+  if (g_bat.usb) {
+    if (g_spinReady) rt_sem_release(&g_spinSem);
+    g_consoleRx = rt_tick_get() | 1u;
+  }
+#else
   if (g_spinReady) rt_sem_release(&g_spinSem);  // the boot hold below spins too
   g_consoleRx = rt_tick_get() | 1u;  // the boot counts as console activity: a host attached at boot gets its hold
+#endif
   g_statSinceGt = HAL_GTIMER_READ();
   g_statSinceTick = rt_tick_get();
   rt_pm_notify_set(pmNotify, nullptr);

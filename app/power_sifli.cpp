@@ -23,6 +23,7 @@
 #include <Logging.h>
 #include <bobo/display.h>
 #include <bobo/input.h>
+#include <bobo/net_wifi.h>
 #include <bobo/os.h>
 #include <bobo/power.h>
 #include <bobo/storage.h>
@@ -72,7 +73,11 @@ bool g_wakePowerReleasePending = false;
 unsigned long g_lastActivity = 0;
 uint32_t g_lastInputAt = 0;  // the last input (a wake press included): the background holds' 60 min run from it
 bool g_loopBegun = false;
+#if defined(ELINK_TRIMMED_BOBO) && ELINK_TRIMMED_BOBO
+uint32_t g_idleWaitMs = 10000;
+#else
 uint32_t g_idleWaitMs = 1000;
+#endif
 
 // ---- lock (T2) ---------------------------------------------------------------------------------------------------
 volatile bool g_locked = false;
@@ -96,7 +101,11 @@ uint32_t g_wakePress = 0, g_wakeAt = 0;
 const char* g_wakeSrc = "";
 
 // ---- 超省电模式 state (saverPass below) ---------------------------------------------------------------------------
+#if defined(ELINK_TRIMMED_BOBO) && ELINK_TRIMMED_BOBO
+constexpr uint32_t kSaverBoostMs = 900;
+#else
 constexpr uint32_t kSaverBoostMs = 1500;
+#endif
 constexpr uint32_t kSaverIdleWaitMs = 20000;
 constexpr uint32_t kSaverProbeWaitMs = 2000;
 std::optional<bobo::power::Constraint> g_saverBoost;  // T0: 240 MHz for the page just asked for (never across a lock)
@@ -273,7 +282,14 @@ void saverBoost(uint32_t now) {
 // Once per UI loop pass (not while locked).
 void saverPass(uint32_t now, bool userInput) {
   namespace ps = bobo::power::sifli;
+#if defined(ELINK_TRIMMED_BOBO) && ELINK_TRIMMED_BOBO
+  // ELINK Ultra-Endurance: always enable hardware inter-page DEEP sleep + 48 MHz idle scaling
+  // + 240 MHz input-edge boost on battery (with automatic GPIO1 touch-wake probe & frontlight check),
+  // without restricting user-triggered Wi-Fi / Bluetooth.
+  const bool want = true;
+#else
   const bool want = SETTINGS.powerSaver != 0;
+#endif
   if (want != g_saverOn) {
     g_saverOn = want;
     ps::setSaver(want);
@@ -285,7 +301,9 @@ void saverPass(uint32_t now, bool userInput) {
     }
     rt_kprintf("BOBO_SAVER %s\n", want ? "on" : "off");
   }
-  if (!want) return;
+  if (!want) {
+    return;
+  }
   const bool lit = Frontlight.lighting();
   ps::saverLight(lit);
   // A DEEP stretch since the last pass: did the light keep its state across it?
@@ -465,8 +483,9 @@ uint32_t powerIdleWait(uint32_t waitMs) {
 void powerNoteEdge(const in::Event& e) {
   // 超省电模式: a key press or a touch-down raises the HCPU before the page is handled (the pass that sees it as
   // input comes after the panel start this edge triggers).
-  if (g_saverOn && (e.action == in::Action::Press || e.action == in::Action::Down) && !(e.flags & in::kInjected))
+  if (g_saverOn && (e.action == in::Action::Press || e.action == in::Action::Down) && !(e.flags & in::kInjected)) {
     saverBoost(bobo::os::now_ms());
+  }
   if (e.kind != in::Kind::Key || e.action != in::Action::Press || (e.flags & in::kInjected)) return;
   const uint32_t kw = bobo::power::sifli::lastKeyWakeTick();
   if (kw && e.tMs >= kw && e.tMs - kw < 500)

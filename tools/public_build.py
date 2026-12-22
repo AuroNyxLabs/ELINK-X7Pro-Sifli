@@ -17,6 +17,10 @@ PLATFORM = '74d2dafe859489de1b9962bb636a4079c42a0b2e'
 SDK = 'f0cb4ac0dfaf07a19b1a632717b80b60f4f22885'
 BOARD = 'sf32lb57-epd-gyd7n6_hcpu'
 WAVE = 'src/boards/epd_e0470a03_57x/waveform/epd_waveform.bin'
+# The vendor toolchain's executables carry the .exe suffix only on Windows. Same rule as
+# app-sdk/build.py:44. The binaries still have to exist and be non-empty (files() below),
+# so this only drops the Windows-only path assumption, it does not weaken the check.
+EXE = '.exe' if os.name == 'nt' else ''
 
 
 def directory(name):
@@ -76,8 +80,8 @@ def inspect_sdk():
         raise ValueError(f'activate platform {PLATFORM} with SDK {SDK}')
     tc = directory('RTT_EXEC_PATH')
     for tool in ('gcc', 'g++', 'as', 'ar', 'ld', 'objcopy', 'strip', 'objdump', 'c++filt'):
-        files(tc, ['arm-none-eabi-' + tool + '.exe'])
-    gcc = subprocess.check_output([tc / 'arm-none-eabi-gcc.exe', '-dumpfullversion'], text=True).strip()
+        files(tc, ['arm-none-eabi-' + tool + EXE])
+    gcc = subprocess.check_output([tc / ('arm-none-eabi-gcc' + EXE), '-dumpfullversion'], text=True).strip()
     import SCons
     if gcc != '14.2.1' or SCons.__version__ != '4.10.1' or sys.version_info[:2] != (3, 13):
         raise ValueError(f'need SDK Python 3.13 / SCons 4.10.1 / GCC 14.2.1; got {sys.version}, {SCons.__version__}, {gcc}')

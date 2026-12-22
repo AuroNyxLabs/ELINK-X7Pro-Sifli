@@ -45,8 +45,10 @@ APP_DEFS = ['ENABLE_CHINESE_VERSION=1', 'DESTRUCTOR_CLOSES_FILE=1', 'XML_GE=0', 
             # SF-INT (feature/port 0f5496ef, SF-PWR P2/P6): ActivityManager::lockKeepingStack / wakeFromLock /
             # lockedKeepingStack are compiled only where the lock keeps RAM - the SiFli T2 lock (app/power_sifli.cpp).
             'BOBO_LOCK_KEEPS_RAM=1',
-            # Enable the shared device-side account API on the SiFli board.
-            'BOBO_SIFLI_CLOUD_DEVICE_API=1', 'BOBO_REQUIRE_CLOUD_CONFIG=1',
+            # ELINK trimmed BoBo OS: strictly offline by default, zero AI/cloud/auto-sync.
+            'ELINK_TRIMMED_BOBO=1',
+            # Hold BoBo Cloud device-side account API disabled on ELINK trimmed builds.
+            'BOBO_SIFLI_CLOUD_DEVICE_API=0', 'BOBO_REQUIRE_CLOUD_CONFIG=1',
             # SF-GAPS: BoBo's [base] FREEINK_NET_WOLFSSL + [s31] FREEINK_NET_MBEDTLS, as on the 4.7": they select
             # WeRead's transport (WeReadHttpClient.h/.cpp: freeink::SecureClient with per-host pinned roots + its own
             # HTTP/1.1) - SiFli's SecureClient is SF-NET's, on mbedTLS (app/net/tls_sifli.cpp). Nothing else compiled

@@ -18,6 +18,10 @@ import os
 import re
 import subprocess
 
+# The vendor toolchain's executables carry the .exe suffix only on Windows (same rule as
+# tools/public_build.py and app-sdk/build.py). The binaries themselves are unchanged.
+EXE = '.exe' if os.name == 'nt' else ''
+
 UNDEF = re.compile(r"undefined reference to `([^']+)'")
 CTOR = re.compile(r'Activity(?:I.*E)?C[12]E')
 
@@ -35,7 +39,7 @@ def existing(path):
 def demangle(names, tc):
     if not names:
         return {}
-    r = subprocess.run([os.path.join(tc, 'arm-none-eabi-c++filt.exe')], input='\n'.join(names), capture_output=True,
+    r = subprocess.run([os.path.join(tc, 'arm-none-eabi-c++filt' + EXE)], input='\n'.join(names), capture_output=True,
                        text=True, check=True)
     return dict(zip(names, r.stdout.splitlines()))
 
@@ -45,7 +49,7 @@ def call_relocs(objroot, tc):
     calls = set()
     objs = [os.path.join(objroot, f) for f in os.listdir(objroot) if f.endswith('.o')] if os.path.isdir(objroot) else []
     for i in range(0, len(objs), 60):
-        r = subprocess.run([os.path.join(tc, 'arm-none-eabi-objdump.exe'), '-r'] + objs[i:i + 60], capture_output=True,
+        r = subprocess.run([os.path.join(tc, 'arm-none-eabi-objdump' + EXE), '-r'] + objs[i:i + 60], capture_output=True,
                            text=True, errors='replace', check=True)
         for line in r.stdout.splitlines():
             parts = line.split()
