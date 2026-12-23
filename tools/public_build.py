@@ -14,7 +14,7 @@ from fwsrc_lock import archive, export, git, read, resolve
 
 ROOT = Path(__file__).resolve().parents[1]
 PLATFORM = '74d2dafe859489de1b9962bb636a4079c42a0b2e'
-SDK = '4179a2ac175dfbb143ca5cb7c4e13d664591b004'
+SDK = 'b516f56dd85e633900e481533fbe47862e489349'
 BOARD = 'sf32lb57-epd-gyd7n6_hcpu'
 WAVE = 'src/boards/epd_e0470a03_57x/waveform/epd_waveform.bin'
 # The vendor toolchain's executables carry the .exe suffix only on Windows. Same rule as
