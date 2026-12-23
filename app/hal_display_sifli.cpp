@@ -22,6 +22,9 @@
 #include "ghost_layers.h"
 #include "sifli_hal.h"
 
+extern "C" void epd_wave_set_mode(int mode);
+extern "C" int epd_wave_get_mode(void);
+
 HalDisplay display;
 
 namespace {
@@ -583,6 +586,9 @@ bool g_fused = true;
 // 11-23 「阅读状态下不支持 16 灰阶」): on by default - the reader's text pages go out in one 16-level pass with
 // 16-level faces (bobo-firmware SdCardFontSystem, BOBO_DISPLAY_INK4), and 画报's full-screen preview uses it (U6).
 bool g_ink4 = true;
+// ELINK v2002: waveform for a reader ink4 page turn: 5 = WAVE_MODE_PARTIAL (GL16, 44 frames),
+// 16 = EPD_WAVE_TEXT (text composite), 4 = GL16_FAST (old default), 0 = leave the policy default.
+int g_ink4WaveMode = 5;
 uint32_t g_myLends = 0;   // gray4Lends() right after this file's own frame(Gray4)
 constexpr int kRowGroups = HalDisplay::DISPLAY_WIDTH_BYTES;  // 8-pixel groups per native row
 constexpr int kRows = HalDisplay::DISPLAY_HEIGHT;
@@ -1139,9 +1145,13 @@ void showInk4(HalDisplay& d, const uint8_t* ink, HalDisplay::RefreshMode mode, u
   g_basePending = false;
   g_lastBwValid = false;
   ++g_aa.ink4Pages;
+  const int prevWaveMode = epd_wave_get_mode();
+  const bool waveOverride = !ui && g_ink4WaveMode > 0 && mode == HalDisplay::FAST_REFRESH;
+  if (waveOverride) epd_wave_set_mode(g_ink4WaveMode);
   const uint8_t* shown = showGray4(
       guard, mode, rt_tick_get(), ui ? "ink4ui" : "ink4", [&](uint32_t* g4) { return composeInk4(g_frame, ink, g4); },
       [&](uint32_t* g4, Boxes& bx) { return composeInk4Fused(g_frame, ink, g4, bx); }, ui);
+  if (waveOverride) epd_wave_set_mode(prevWaveMode);
   // After the glass is updated (off the input->visible path): the page the reader's B/W re-render will stand for.
   if (shown && ensureGreyPage()) {
     inkBase1(g_frame, ink, g_greyBase1);
@@ -1183,6 +1193,8 @@ AaStats aaStats() { return g_aa; }
 void setFusedPasses(bool on) { g_fused = on; }
 bool fusedPasses() { return g_fused; }
 void setInk4Pages(bool on) { g_ink4 = on; }
+void setInk4Wave(int mode) { g_ink4WaveMode = mode; }
+int ink4Wave() { return g_ink4WaveMode; }
 bool ink4Pages() { return g_ink4; }
 void setLayeredMerge(bool on) { g_layered = on; }
 bool layeredMerge() { return g_layered; }

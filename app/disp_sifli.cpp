@@ -199,6 +199,9 @@ static void bobo_disp(int argc, char** argv) {
     }
   } else if (!strcmp(cmd, "ink4") && a >= 0) {
     setInk4Pages(a != 0);
+  } else if (!strcmp(cmd, "inkwave") && a >= 0) {
+    setInk4Wave(static_cast<int>(a));
+    rt_kprintf("BOBO_DISP ink4 waveform -> %ld (5 GL16, 16 TEXT, 4 GL16_FAST, 0 policy)\n", static_cast<long>(a));
   } else if (!strcmp(cmd, "ghost") && a >= 0) {
     setGhostClean(a != 0);
   } else if (!strcmp(cmd, "layer") && a >= 0) {

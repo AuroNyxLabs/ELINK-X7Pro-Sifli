@@ -37,6 +37,8 @@ AaStats aaStats();
 void setFusedPasses(bool on);
 bool fusedPasses();
 void setInk4Pages(bool on);
+void setInk4Wave(int mode);
+int ink4Wave();
 bool ink4Pages();
 // U-08 (hal_display_sifli.cpp, bobo_disp ghost 0|1): once a screen put greys on the glass (ink4 / overlay /
 // merged page), the first refresh drawn by a different activity (a screen pushed over the reader, the control
