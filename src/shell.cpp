@@ -814,3 +814,15 @@ extern "C" int bobo_shell_inject_tap(int x, int y) {
   postTouch(Action::Up, x, y);
   return 0;
 }
+
+// ELINK test hook: a stationary hold. The reader's word lookup is a 500 ms long-press, which an
+// 80 ms tap cannot reach; this posts the same touch down/still/up sequence a finger makes.
+extern "C" int bobo_shell_inject_long_tap(int x, int y, int ms) {
+  using namespace bobo::input;
+  if (ms < 100) ms = 100;
+  if (ms > 5000) ms = 5000;
+  postTouch(Action::Down, x, y);
+  bobo::os::sleep_ms(ms);
+  postTouch(Action::Up, x, y);
+  return 0;
+}

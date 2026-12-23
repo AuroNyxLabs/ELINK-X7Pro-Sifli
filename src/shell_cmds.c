@@ -116,6 +116,13 @@ static void bobo_tap(int argc, char **argv)
 }
 MSH_CMD_EXPORT(bobo_tap, inject a tap);
 
+static void bobo_longtap(int argc, char **argv)
+{
+    if (argc < 3 || bobo_shell_inject_long_tap(atoi(argv[1]), atoi(argv[2]), argc > 3 ? atoi(argv[3]) : 700) != 0)
+        rt_kprintf("usage: bobo_longtap x y [ms]\n");
+}
+MSH_CMD_EXPORT(bobo_longtap, inject a long touch hold (reader word lookup));
+
 /* SF-M5: BoBo's GfxRenderer page (ui/gfx_screen.cpp): full refresh, then N selection moves (DU). */
 static void bobo_gfx(int argc, char **argv)
 {
