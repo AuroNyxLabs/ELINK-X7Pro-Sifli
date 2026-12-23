@@ -203,6 +203,8 @@ int httpRequest(const std::string& host, int port, const char* method, const cha
   if (sp1 == std::string::npos || sp1 > sep) return -1;
   const int status = atoi(raw.c_str() + sp1 + 1);
   outBody = raw.substr(sep + 4);
+  const size_t len = raw.find("Content-Length:");
+  if (len >= sep || strtoul(raw.c_str()+len+15, nullptr, 10) != outBody.size()) return -1;
   return status > 0 ? status : -1;
 }
 
@@ -264,25 +266,40 @@ struct WifiAutoOffGuard {
   }
 };
 
+constexpr const char* kReading = "/elink/decks/reading.tsv";
+
+bool snapshot(const char* path, std::string& out, size_t cap) {
+  if (!bobo::storage::exists(path)) return true;
+  bobo::storage::File f;
+  if (!bobo::storage::openFileForRead("ELINK", path, f)) return false;
+  const auto n = f.fileSize64();
+  f.close();
+  return n <= cap && (!n || (readSmallFile(path, out, cap) && out.size() == n && out.back() == '\n'));
+}
+
 void syncWorker(void*) {
+  struct Finish {
+    rt_tick_t start = rt_tick_get();
+    ~Finish() {
+      rt_kprintf("ELINK_TIMING total_ms=%u\n", unsigned((rt_tick_get()-start)*1000/RT_TICK_PER_SECOND));
+      g_busy.store(false);
+    }
+  } finish;
   std::string host;
   int port = kDefaultPort;
   std::string token;
 
   if (!bobo::storage::ready()) {
     setStatus("TF 卡未就绪，无法同步");
-    g_busy.store(false);
     return;
   }
   loadConfig(host, port);
   if (host.empty()) {
     setStatus("未配置主机 (/.epd/box_config.cfg)");
-    g_busy.store(false);
     return;
   }
   if (!loadToken(token)) {
     setStatus("缺少 /.epd/x7_box_token.tok");
-    g_busy.store(false);
     return;
   }
 
@@ -294,7 +311,6 @@ void syncWorker(void*) {
   WifiAutoOffGuard autoOff{wifi, true};
   if (!wifi.wait(kWifiWaitMs)) {
     setStatus("Wi-Fi 未连接");
-    g_busy.store(false);
     return;
   }
   NetworkStartup::Transfer transfer;
@@ -303,18 +319,39 @@ void syncWorker(void*) {
   snprintf(msg, sizeof(msg), "正在连接 %s:%d...", host.c_str(), port);
   setStatus(msg);
 
-  std::string resp;
-  int st = httpRequest(host, port, "GET", "/v1/health", token, {}, resp);
-  if (st != 200) {
-    if (st < 0)
-      snprintf(msg, sizeof(msg), "无法连接 %s:%d", host.c_str(), port);
-    else
-      snprintf(msg, sizeof(msg), "主机检查 HTTP %d", st);
-    setStatus(msg);
-    g_busy.store(false);
+  const auto connected = rt_tick_get();
+  std::string outbox, ielts, reading, cards;
+  if (!snapshot(kOutboxPath, outbox, kMaxOutboxBytes) ||
+      !snapshot("/elink/decks/ielts_3661.fsrs", ielts, 256*1024) ||
+      !snapshot("/elink/decks/reading.fsrs", reading, 256*1024) ||
+      !snapshot(kReading, cards, 2*1024*1024)) {
+    setStatus("同步文件损坏或过大，已保留");
     return;
   }
-
+  unsigned hash = 2166136261u;
+  for (unsigned char c : cards) hash = (hash ^ c)*16777619u;
+  char prefix[96];
+  snprintf(prefix, sizeof(prefix), "X7S1 %u %u %u %u\n", unsigned(cards.size()), hash,
+           unsigned(outbox.size()), unsigned(ielts.size()));
+  std::string body = prefix;
+  body += outbox;
+  body += ielts;
+  body += reading;
+  std::string resp;
+  const auto sent = rt_tick_get();
+  const int st = httpRequest(host, port, "POST", "/v1/x7/study", token, body, resp);
+  rt_kprintf("ELINK_TIMING wifi_ms=%u storage_ms=%u http_ms=%u status=%d\n",
+             unsigned((connected-finish.start)*1000/RT_TICK_PER_SECOND),
+             unsigned((sent-connected)*1000/RT_TICK_PER_SECOND),
+             unsigned((rt_tick_get()-sent)*1000/RT_TICK_PER_SECOND), st);
+  const size_t split = resp.find('\n');
+  const size_t end = resp.find('\n', split + 1);
+  if (st != 200 || split == std::string::npos || end == std::string::npos ||
+      resp.find("\"server_epoch\"") >= split || resp.back() != '\n') {
+    snprintf(msg, sizeof(msg), "同步失败 HTTP %d，队列保留", st);
+    setStatus(msg);
+    return;
+  }
   // Sync exact wall clock + RTC immediately from Box's server_epoch (zero extra network wait!).
   {
     const size_t ep = resp.find("\"server_epoch\"");
@@ -338,40 +375,30 @@ void syncWorker(void*) {
     }
   }
 
-  // Push pending idempotent ops outbox (if any) before pulling fresh todos.
-  std::string outbox;
-  if (bobo::storage::exists(kOutboxPath) && readSmallFile(kOutboxPath, outbox, kMaxOutboxBytes) && !outbox.empty()) {
-    std::string postResp;
-    const int pst = httpRequest(host, port, "POST", "/v1/x7/ops", token, outbox, postResp);
-    if (pst == 200) {
-      bobo::storage::remove(kOutboxPath);
-    } else {
-      snprintf(msg, sizeof(msg), "上传失败 HTTP %d", pst);
-      setStatus(msg);
-      g_busy.store(false);
+  const size_t delta = resp.size() - end - 1;
+  if (delta) {
+    cards.append(resp, end+1, delta);
+    bobo::storage::ensureDirectoryExists("/elink/decks");
+    if (cards.size() > 2*1024*1024 || !writeFileAtomic("/elink/decks/reading.tmp", kReading, cards)) {
+      setStatus("划词写入失败，队列保留");
       return;
     }
   }
-
-  // ELINK v1987+: courses & 12 test words removed; sync today's todos only (standalone IELTS deck stays local).
-  st = httpRequest(host, port, "GET", "/v1/x7/today.json", token, {}, resp);
-  if (st != 200) {
-    snprintf(msg, sizeof(msg), st == 401 ? "Token 无效 (HTTP 401)" : "待办同步失败 HTTP %d", st);
-    setStatus(msg);
-    g_busy.store(false);
-    return;
-  }
+  const bool pending = resp.find("\"pending\":true") < split;
+  resp = resp.substr(split+1, end-split-1);
   const int todos = countCourses(resp);
   if (!writeFileAtomic(kTodayTmp, kTodayPath, resp)) {
     setStatus("写入待办失败");
-    g_busy.store(false);
     return;
   }
 
+  if (!outbox.empty() && !bobo::storage::remove(kOutboxPath)) {
+    setStatus("已收件，队列清理失败");
+    return;
+  }
   g_lastTodos = todos;
-  snprintf(msg, sizeof(msg), "已同步 · %d 待办", todos);
+  snprintf(msg, sizeof(msg), pending ? "已同步 · %d 待办 · 待制卡" : "已同步 · %d 待办", todos);
   setStatus(msg);
-  g_busy.store(false);
 }
 
 }  // namespace
