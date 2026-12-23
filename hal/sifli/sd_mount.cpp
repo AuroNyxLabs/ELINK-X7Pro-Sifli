@@ -618,7 +618,15 @@ void hotplugWorker(void*) {
     rt_sem_take(&g_hpSem, rt_tick_from_millisecond(1000));
     sampleWifiPower();
     if (bobo::storage::sifli::usbDriveState() != bobo::storage::UsbDriveState::Unsupported) continue;
-    g_edges.exchange(0);  // the IRQ only wakes this loop early; the debounced level decides
+    // v2004: debounced() sleeps 3 x 100 ms. Calling it after every 1 s tick made sd_hp wake 3.2/s and
+    // kept the loop out of idle 300 ms of every second although the contact had not moved. The detect
+    // line has an IRQ: only debounce if it fired or the raw level disagrees with what we know.
+    const uint32_t edges = g_edges.exchange(0);  // the IRQ only wakes this loop early; the debounced level decides
+    const bool raw = cardDetected();
+    if (!edges && raw == g_known) {
+      if (g_known) maybeRecover();
+      continue;
+    }
     const bool now = debounced();
     if (now == g_known) {
       if (now) maybeRecover();
