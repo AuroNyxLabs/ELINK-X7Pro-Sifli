@@ -32,6 +32,7 @@
 #include <lwip/ip_addr.h>
 #include <lwip/netif.h>
 #include <lwip/tcpip.h>
+#include <lwip/timeouts.h>
 #include "lwip_sockets.h"
 
 #include <netdev.h>
@@ -372,6 +373,26 @@ void reapClosedThreads(const char* when) {
              closedThreads(), before, static_cast<unsigned>(bobo::mem::stats(bobo::mem::Internal).free));
 }
 
+// v2009: lwIP's sys_timeouts_init() arms all 5 cyclic timers at boot (etharp 1 s, dhcp_coarse 60 s,
+// dhcp_fine 0.5 s, igmp 100 ms, dns 1 s) and they never stop.  With the radio off they are pure
+// periodic wakeups: the IGMP 100 ms one alone woke the tcpip thread 10x/s (bobo_cpu showed 100
+// switch-ins per 10 s while reading offline).  Pause exactly those cyclic timers (not other timeouts)
+// when the module is powered down, resume them when it is powered up again.  Callbacks run on the
+// tcpip thread, i.e. with the lwIP core locked, which is where sys_timeout/sys_untimeout belong.
+static bool g_cyclicTimersPaused = false;
+static void pauseCyclicTimersOnTcpip(void*) {
+  for (int i = 1; i < lwip_num_cyclic_timers; ++i)
+    sys_untimeout(lwip_cyclic_timer, const_cast<void*>(static_cast<const void*>(&lwip_cyclic_timers[i])));
+  g_cyclicTimersPaused = true;
+}
+static void resumeCyclicTimersOnTcpip(void*) {
+  if (!g_cyclicTimersPaused) return;
+  for (int i = 1; i < lwip_num_cyclic_timers; ++i)
+    sys_timeout(lwip_cyclic_timers[i].interval_ms, lwip_cyclic_timer,
+                const_cast<void*>(static_cast<const void*>(&lwip_cyclic_timers[i])));
+  g_cyclicTimersPaused = false;
+}
+
 bool radioUpLocked() {
   reapClosedThreads("before radio on");
   if (rt_wlan_get_mode(kSta) != RT_WLAN_STATION) {
@@ -394,6 +415,7 @@ bool radioUpLocked() {
   // Modem power save off: the platform's policy for this polling-SDIO board (wlan_boot_policy.c) and the S31's.
   rt_wlan_set_powersave(g_ps.load() == WIFI_PS_NONE ? 0 : 1);
   readMacLocked();
+  tcpip_callback(resumeCyclicTimersOnTcpip, nullptr);
   return true;
 }
 
@@ -421,6 +443,7 @@ bool radioDownLocked(const char* why) {
   LOG_INF("WIFI", "radio off (%s) in %lu ms, module %s (%d)", why, static_cast<unsigned long>(nowMs() - t0),
           deep == RT_EOK ? "powered down" : "still powered", static_cast<int>(deep));
   reapClosedThreads("radio off");
+  tcpip_callback(pauseCyclicTimersOnTcpip, nullptr);
   return true;
 }
 
