@@ -12,7 +12,7 @@ v2000 未改固件、未重新烧录（仍为 `v2000 running=B seq=52`，A=v1999
   - 状态 `study98/vault_last.json`；异常只打 stderr，不影响 X7 同步响应。
 - 现有 `elink-obsidian-headless.service`（`ob sync --continuous --path .../Gilgamesh`）负责把 Vault 同步到 Obsidian Sync：
   日志已见 `Uploading file ...04 Vocabulary/words/雅思/...` 逐条上传、`Fully synced`。
-  （一次性 3661 个新文件上传耗时较长；后台继续，完成后 state.db server_files 含 3661 条雅思。）
+  一次性 3661 个雅思 note 上传于 18:02 完成（约 70 分钟）：state.db server_files 中 `04 Vocabulary/words/雅思/` = 3661，日志 `Fully synced`。之后只有变化 note 才增量写入/上传。
 - **已移除** macOS LaunchAgent `com.elink.x7-study-vault`（bootout + plist/脚本移入 build/takeover 目录），不再有 Mac 侧写入/重复同步。
 - Mac 本地 `/Users/atlas/Obsidian/Gilgamesh` 是旧本地副本（无 Obsidian Sync 配置），以后以盒子 Vault 为唯一权威。
 - X7 仍是只在首页“点击同步”/`elink_sync` 时主动开 Wi-Fi；阅读期间不联网、无后台同步（未改固件）。
