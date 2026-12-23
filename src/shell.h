@@ -30,6 +30,7 @@ int bobo_shell_post(int op, int a, int b, const char *s);
 int bobo_shell_inject_key(const char *name, int longPress);
 int bobo_shell_inject_swipe(const char *dir, int x, int y);
 int bobo_shell_inject_tap(int x, int y);
+int bobo_shell_inject_long_tap(int x, int y, int ms);
 
 #ifdef __cplusplus
 }
