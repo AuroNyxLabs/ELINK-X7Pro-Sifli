@@ -348,7 +348,7 @@ void syncWorker(void*) {
   const size_t end = resp.find('\n', split + 1);
   if (st != 200 || split == std::string::npos || end == std::string::npos ||
       resp.find("\"server_epoch\"") >= split || resp.back() != '\n') {
-    snprintf(msg, sizeof(msg), "同步失败 HTTP %d，队列保留", st);
+    snprintf(msg, sizeof(msg), "同步失败 HTTP %d，记录保留", st);
     setStatus(msg);
     return;
   }
@@ -380,7 +380,7 @@ void syncWorker(void*) {
     cards.append(resp, end+1, delta);
     bobo::storage::ensureDirectoryExists("/elink/decks");
     if (cards.size() > 2*1024*1024 || !writeFileAtomic("/elink/decks/reading.tmp", kReading, cards)) {
-      setStatus("划词写入失败，队列保留");
+      setStatus("划词写入失败，记录保留");
       return;
     }
   }
@@ -393,7 +393,7 @@ void syncWorker(void*) {
   }
 
   if (!outbox.empty() && !bobo::storage::remove(kOutboxPath)) {
-    setStatus("已收件，队列清理失败");
+    setStatus("已收件，记录清理失败");
     return;
   }
   g_lastTodos = todos;
