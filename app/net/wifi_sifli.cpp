@@ -33,7 +33,6 @@
 #include <lwip/netif.h>
 #include <lwip/tcpip.h>
 #include <lwip/timeouts.h>
-extern "C" void lwip_cyclic_timer(void *arg);  // timeouts.h declares it only under LWIP_TESTMODE
 #include "lwip_sockets.h"
 
 #include <netdev.h>
@@ -382,15 +381,12 @@ void reapClosedThreads(const char* when) {
 // tcpip thread, i.e. with the lwIP core locked, which is where sys_timeout/sys_untimeout belong.
 static bool g_cyclicTimersPaused = false;
 static void pauseCyclicTimersOnTcpip(void*) {
-  for (int i = 1; i < lwip_num_cyclic_timers; ++i)
-    sys_untimeout(lwip_cyclic_timer, const_cast<void*>(static_cast<const void*>(&lwip_cyclic_timers[i])));
+  lwip_cyclic_timers_pause();  // SDK timeouts.c: sys_untimeout for the 5 cyclic timers (not the TCP one)
   g_cyclicTimersPaused = true;
 }
 static void resumeCyclicTimersOnTcpip(void*) {
   if (!g_cyclicTimersPaused) return;
-  for (int i = 1; i < lwip_num_cyclic_timers; ++i)
-    sys_timeout(lwip_cyclic_timers[i].interval_ms, lwip_cyclic_timer,
-                const_cast<void*>(static_cast<const void*>(&lwip_cyclic_timers[i])));
+  lwip_cyclic_timers_resume();
   g_cyclicTimersPaused = false;
 }
 
