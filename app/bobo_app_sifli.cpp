@@ -330,6 +330,7 @@ void bobo_app_tick() {
     fast = !lock.ownsLock() || activityManager.skipLoopDelay();
     if (lock.ownsLock()) bobo::app_sifli::flushOrphanGrayBase(rt_tick_get());
   }
+  bobo::app_sifli::powerWorkBoost(fast);
   waitForInput(fast ? 10 : bobo::app_sifli::powerIdleWait(50));  // SF-PWR: longer once idle (LIGHT sleep)
 }
 

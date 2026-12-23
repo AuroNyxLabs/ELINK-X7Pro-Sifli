@@ -110,6 +110,10 @@ constexpr uint32_t kSaverIdleWaitMs = 20000;
 constexpr uint32_t kSaverProbeWaitMs = 2000;
 std::optional<bobo::power::Constraint> g_saverBoost;  // T0: 240 MHz for the page just asked for (never across a lock)
 uint32_t g_saverBoostUntil = 0;
+constexpr uint32_t kMaxWorkBoostMs = 6000;  // safety cap so background boost can never pin T0 indefinitely
+std::optional<bobo::power::Constraint> g_workBoost;
+uint32_t g_workBoostSince = 0;
+bool g_workBoostCapped = false;
 bool g_saverOn = false;
 uint32_t g_saverDeepSeen = 0;
 uint32_t g_saverWakesSeen = 0;
@@ -161,6 +165,8 @@ void enterSleep(bool fromTimeout, bool powerOff) {
   rt_kprintf("BOBO_PWR %s prepared in %lu ms (from %s)\n", powerOff ? "power-off" : "lock",
              static_cast<unsigned long>(g_lockPrepMs), fromTimeout ? "timeout" : "key");
   g_saverBoost.reset();  // 超省电模式: the lock key's own boost must not hold T0 (no DEEP) through the lock
+  g_workBoost.reset();
+  g_workBoostCapped = false;
   full.reset();
   powerManager.startDeepSleep(in::device(), powerOff      ? HalPowerManager::Shutdown::Off
                                              : fromTimeout ? HalPowerManager::Shutdown::Timeout
@@ -297,6 +303,8 @@ void saverPass(uint32_t now, bool userInput) {
     g_saverWakesSeen = g_wakes;
     if (!want) {
       g_saverBoost.reset();
+      g_workBoost.reset();
+      g_workBoostCapped = false;
       bobo::power::setCpuLevel(3);  // back to T1's full speed
     }
     rt_kprintf("BOBO_SAVER %s\n", want ? "on" : "off");
@@ -315,11 +323,13 @@ void saverPass(uint32_t now, bool userInput) {
   // Full speed for the page a key, a tap or a wake asked for; 48 MHz once it is drawn.
   if (userInput || g_wakes != g_saverWakesSeen) {
     g_saverWakesSeen = g_wakes;
+    g_workBoostCapped = false;
     saverBoost(now);
   } else if (g_saverBoost && static_cast<int32_t>(now - g_saverBoostUntil) >= 0 && bobo::display::sifli::idle()) {
     g_saverBoost.reset();
   }
-  if (!g_saverBoost && bobo::power::cpuHz() > 60000000u && bobo::display::sifli::idle() && now - g_saverCpuAt >= 500) {
+  if (!g_saverBoost && !g_workBoost && bobo::power::cpuHz() > 60000000u && bobo::display::sifli::idle() &&
+      now - g_saverCpuAt >= 500) {
     g_saverCpuAt = now;
     bobo::power::setCpuLevel(1);  // applied by rt_pm at the next idle
   }
@@ -491,6 +501,28 @@ void powerNoteEdge(const in::Event& e) {
   if (kw && e.tMs >= kw && e.tMs - kw < 500)
     rt_kprintf("BOBO_KEYWAKE code=%u pm_exit->press_event=%lu ms (KEY1 wake from LIGHT/DEEP, then debounce + ADC)\n",
                e.code, static_cast<unsigned long>(e.tMs - kw));
+}
+
+void powerWorkBoost(bool active) {
+  if (!g_saverOn || g_locked) {
+    g_workBoost.reset();
+    g_workBoostCapped = false;
+    return;
+  }
+  const uint32_t now = bobo::os::now_ms();
+  if (!active) {
+    g_workBoost.reset();
+    g_workBoostCapped = false;
+    return;
+  }
+  if (g_workBoostCapped) return;
+  if (!g_workBoost) {
+    g_workBoost.emplace("saver work", Tier::T0_Active);
+    g_workBoostSince = now;
+  } else if (now - g_workBoostSince >= kMaxWorkBoostMs) {
+    g_workBoost.reset();
+    g_workBoostCapped = true;
+  }
 }
 
 }  // namespace bobo::app_sifli

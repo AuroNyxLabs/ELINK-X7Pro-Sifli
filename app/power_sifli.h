@@ -30,4 +30,7 @@ void powerNoteActivity();
 uint32_t powerIdleWait(uint32_t waitMs);
 // A raw input edge the loop dispatched (key wake latency: PM exit -> key event).
 void powerNoteEdge(const input::Event& e);
+// Race-to-sleep 240 MHz boost while an activity runs bounded background work (e.g. chapter layout),
+// released the exact tick work ends so DEEP sleep engages faster and uses less energy than crawling at 48 MHz.
+void powerWorkBoost(bool active);
 }  // namespace bobo::app_sifli

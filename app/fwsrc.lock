@@ -1,3 +1,7 @@
 # Sources for the SiFli A/B build. Each line is "<name> <commit>" from the pinned upstream repository.
-firmware 6c7651bbea5880897350cecc063772c43ff764ad
+<<<<<<< HEAD
+firmware 96da1aceead20cda0cc6294118c4c34f50381191
+=======
+firmware 9dd783cf03647c6125089e64a05849b0eeec93c9
+>>>>>>> d2fc0f7 (v1997: race-to-sleep 240MHz boost for bounded background work + bump fwsrc.lock)
 freeink-sdk b628358ad2cb734b2cec4c08c642c082e5bf52a2
