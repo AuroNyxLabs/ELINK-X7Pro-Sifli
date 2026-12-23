@@ -33,6 +33,7 @@
 #include <lwip/netif.h>
 #include <lwip/tcpip.h>
 #include <lwip/timeouts.h>
+extern "C" void lwip_cyclic_timer(void *arg);  // timeouts.h declares it only under LWIP_TESTMODE
 #include "lwip_sockets.h"
 
 #include <netdev.h>
